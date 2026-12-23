@@ -263,6 +263,35 @@
     .tag-phrase { background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border); }
     .tag-structure { background: var(--violet-soft); color: var(--violet); border: 1px solid var(--violet-border); }
     .tag-paraphrase { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+    .tag-mnemonic { background: #fdf2f8; color: #be185d; border: 1px solid #fbcfe8; }
+
+    .mnemonic-card {
+      padding: 14px 15px; border-radius: 14px;
+      background: linear-gradient(135deg, #fdf2f8 0%, #fffbeb 100%);
+      border: 1.5px solid #fbcfe8; border-left: 4px solid #db2777;
+      margin-bottom: 12px; box-shadow: var(--shadow);
+    }
+    .mnemonic-sentence {
+      font-size: 18px; font-weight: 900; color: #9d174d;
+      margin: 6px 0 4px; letter-spacing: -0.01em; line-height: 1.35;
+    }
+    .mnemonic-formula {
+      font-size: 13px; font-weight: 700; color: #7c2d12; margin-bottom: 10px;
+    }
+    .mnemonic-grid { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+    .mnemonic-row {
+      display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap;
+      padding: 6px 9px; border-radius: 9px; background: rgba(255, 255, 255, 0.85);
+      border: 1px solid #fce7f3; font-size: 13.5px;
+    }
+    .mnemonic-letter {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 6px;
+      background: #db2777; color: #fff; font-size: 12px; font-weight: 800; flex-shrink: 0;
+    }
+    .mnemonic-word { font-weight: 800; color: #9d174d; }
+    .mnemonic-key { font-weight: 800; color: var(--primary); }
+    .mnemonic-note { font-size: 12.5px; color: #78350f; line-height: 1.5; margin-top: 6px; }
 
     .para-row {
       display: grid; grid-template-columns: 1fr; gap: 6px;
@@ -302,6 +331,7 @@
     }
     .fc-stage.type-structure { border-color: var(--violet-border); background: linear-gradient(165deg, #ffffff 0%, #f5f3ff 100%); }
     .fc-stage.type-paraphrase { border-color: var(--blue-border); background: linear-gradient(165deg, #ffffff 0%, #f0f9ff 100%); }
+    .fc-stage.type-mnemonic { border-color: #fbcfe8; background: linear-gradient(165deg, #ffffff 0%, #fdf2f8 100%); }
     .fc-stage:active { transform: scale(0.99); }
     .fc-top-meta { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 14px; }
     .fc-word { font-size: 19.5px; font-weight: 800; color: var(--text); line-height: 1.4; margin-bottom: 8px; }
@@ -316,6 +346,7 @@
       width: 100%; padding: 8px 11px; border-radius: 10px;
       background: #ffffff; border-left: 3px solid var(--primary);
       font-size: 13px; color: var(--text-muted); font-style: italic; margin-bottom: 8px; text-align: left;
+      white-space: pre-line; line-height: 1.5;
     }
     .fc-tip {
       width: 100%; padding: 8px 11px; border-radius: 10px;
@@ -419,7 +450,7 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="data.js?v=20261223b"></script>
+  <script src="data.js?v=20261223c"></script>
   <script>
     const STORAGE_KEY = "aptis_reading_trong_diem_3step_v1";
     const DATA = window.APTIS_READING_TD_DATA;
@@ -434,7 +465,7 @@
         mode: "practice",       // practice | drill
         activeStep: 1,          // 1: Thi thật | 2: Soát lại & Kiểm tra | 3: Cụm từ, Paraphrase & Flashcard
         b3Sub: "study",         // study | flashcard
-        drillSub: "flashcard",  // flashcard | tips | mix
+        drillSub: "flashcard",  // flashcard | tips | mix | mnemonics
         drillFilter: "all",
         drillTestFilter: "all",
         vocabSub: "bank",       // bank | list | flashcard | quiz
@@ -457,6 +488,7 @@
       viAllOpen: false,
       b2OnlyWrong: false,
       shuffleOpen: {},
+      mnHideMap: false,
       examShuffleMap: {},       // per `${testId}_${partKey}` randomized options/sentences/people/questions/headings
       timerSec: 0,
       timerRunning: false,
@@ -1320,6 +1352,35 @@
       `;
     }
 
+    function renderMnemonicCard(partObj, testLabel, hideMap) {
+      const mn = partObj && partObj.mnemonic;
+      if (!mn) return "";
+      return `
+        <div class="mnemonic-card">
+          <div class="flex-between">
+            <span class="tag-badge tag-mnemonic">🪄 Mẹo nhớ thứ tự 7 Headings (A → G)</span>
+            ${testLabel ? `<span style="font-size:12px; font-weight:800; color:#9d174d;">${esc(testLabel)}</span>` : ""}
+          </div>
+          <div class="mnemonic-sentence">“${esc(mn.sentence)}”</div>
+          <div class="mnemonic-formula">(${esc(mn.formula)})</div>
+          ${!hideMap ? `
+            <div class="mnemonic-grid">
+              ${mn.map.map(row => `
+                <div class="mnemonic-row">
+                  <span class="mnemonic-letter">${esc(row.letter)}</span>
+                  <span class="mnemonic-word">${esc(row.word)}</span>
+                  <span>→</span>
+                  <span class="mnemonic-key">${esc(row.key)}</span>
+                  <span class="muted">(${esc(row.heading)})</span>
+                </div>
+              `).join("")}
+            </div>
+          ` : `<div class="muted" style="font-style:italic; margin-bottom:4px;">🔒 Đang ẩn chi tiết 7 đoạn — thử tự nhẩm A → G từ câu thần chú trên rồi bấm Hiện để kiểm tra!</div>`}
+          ${mn.altNote ? `<div class="mnemonic-note">${esc(mn.altNote)}</div>` : ""}
+        </div>
+      `;
+    }
+
     function renderStep2(test, partKey, prog) {
       const partObj = test[partKey];
       const evalRes = prog.done ? evaluatePart(test, partKey, prog.ans) : null;
@@ -1353,6 +1414,9 @@
       }
 
       html += renderShuffleAlert(partKey, partObj.shuffleNote);
+      if (partKey === "part5" && partObj.mnemonic) {
+        html += renderMnemonicCard(partObj, `${test.label} · ${test.shortTitle}`, false);
+      }
 
       html += `
         <div class="flex-between" style="margin-bottom:10px;">
@@ -1671,6 +1735,9 @@
           )
         ).join("");
       } else if (partKey === "part5") {
+        if (partObj.mnemonic) {
+          html += renderMnemonicCard(partObj, `${test.label} · ${test.shortTitle}`, false);
+        }
         html += partObj.paragraphs.map(pa =>
           renderDeepBlock(
             `Đoạn ${pa.letter} → ${esc(pa.answer)}`,
@@ -1688,9 +1755,10 @@
     }
 
     // =========================================================================
-    // REUSABLE RICH FLASHCARD DECK (Cụm câu / Cấu trúc lạ / Paraphrase)
+    // REUSABLE RICH FLASHCARD DECK (Cụm câu / Cấu trúc lạ / Paraphrase / Thần chú)
     // =========================================================================
     function typeBadgeHtml(type) {
+      if (type === "mnemonic") return `<span class="tag-badge tag-mnemonic">🪄 Thần chú A→G</span>`;
       if (type === "structure") return `<span class="tag-badge tag-structure">🔧 Cấu trúc lạ</span>`;
       if (type === "paraphrase") return `<span class="tag-badge tag-paraphrase">🔄 Paraphrase</span>`;
       return `<span class="tag-badge tag-phrase">💬 Cụm câu</span>`;
@@ -1730,6 +1798,14 @@
       const shuffleFn = isHub ? "shuffleHubFc()" : "shuffleLocalFc()";
       const toggleListFn = isHub ? "ui.hubShowList=!ui.hubShowList; render();" : "ui.fcShowAllList=!ui.fcShowAllList; render();";
 
+      const typePills = [
+        ["all", `Tất cả (${rawCards.length})`],
+        ...(countType("mnemonic") > 0 ? [["mnemonic", `🪄 Thần chú (${countType("mnemonic")})`]] : []),
+        ["phrase", `💬 Cụm câu (${countType("phrase")})`],
+        ["structure", `🔧 Cấu trúc lạ (${countType("structure")})`],
+        ["paraphrase", `🔄 Paraphrase (${countType("paraphrase")})`]
+      ];
+
       let html = `
         <div class="card" style="padding:12px 14px;">
           <div class="flex-between" style="margin-bottom:6px;">
@@ -1739,12 +1815,7 @@
           <div class="progress-bar-bg" style="margin-bottom:10px;"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
 
           <div class="filter-row" style="margin-bottom:6px;">
-            ${[
-              ["all", `Tất cả (${rawCards.length})`],
-              ["phrase", `💬 Cụm câu (${countType("phrase")})`],
-              ["structure", `🔧 Cấu trúc lạ (${countType("structure")})`],
-              ["paraphrase", `🔄 Paraphrase (${countType("paraphrase")})`]
-            ].map(([k, lbl]) => `
+            ${typePills.map(([k, lbl]) => `
               <button class="filter-pill ${typeF === k ? "active" : ""}" onclick="${setFilterFn}('type','${k}')">${lbl}</button>
             `).join("")}
           </div>
@@ -1932,14 +2003,18 @@
     // =========================================================================
     function renderDrillMode(test, partKey) {
       const availTests = getTestsForPart(partKey);
+      const activeSub = (partKey !== "part5" && state.drillSub === "mnemonics") ? "flashcard" : state.drillSub;
       let html = `
         <div class="sub-tabs">
-          <button class="sub-tab ${state.drillSub === "flashcard" ? "active" : ""}" onclick="state.drillSub='flashcard'; ui.fcIndex=0; ui.fcFlipped=false; saveState(); render();">🃏 Flashcard Cụm &amp; Cấu trúc</button>
-          <button class="sub-tab ${state.drillSub === "tips" ? "active" : ""}" onclick="state.drillSub='tips'; saveState(); render();">🧠 Thẻ Mẹo &amp; Bẫy</button>
-          <button class="sub-tab ${state.drillSub === "mix" ? "active" : ""}" onclick="state.drillSub='mix'; startMixQuiz('${partKey}'); saveState(); render();">🎲 Thi Tráo ${availTests.length} Đề</button>
+          ${partKey === "part5" ? `<button class="sub-tab ${activeSub === "mnemonics" ? "active" : ""}" onclick="state.drillSub='mnemonics'; saveState(); render();">🪄 Thần chú ${availTests.length} Đề</button>` : ""}
+          <button class="sub-tab ${activeSub === "flashcard" ? "active" : ""}" onclick="state.drillSub='flashcard'; ui.fcIndex=0; ui.fcFlipped=false; saveState(); render();">🃏 Flashcard Cụm &amp; Cấu trúc</button>
+          <button class="sub-tab ${activeSub === "tips" ? "active" : ""}" onclick="state.drillSub='tips'; saveState(); render();">🧠 Thẻ Mẹo &amp; Bẫy</button>
+          <button class="sub-tab ${activeSub === "mix" ? "active" : ""}" onclick="state.drillSub='mix'; startMixQuiz('${partKey}'); saveState(); render();">🎲 Thi Tráo ${availTests.length} Đề</button>
         </div>
       `;
-      if (state.drillSub === "flashcard") {
+      if (activeSub === "mnemonics") {
+        html += renderPart5MnemonicCheatSheet();
+      } else if (activeSub === "flashcard") {
         const tf = state.drillTestFilter || "all";
         const cards = getAllFlashcards(tf, partKey);
         const tfLabel = tf === "all" ? `Tất cả ${availTests.length} đề` : getTest(tf).label;
@@ -1950,12 +2025,28 @@
           </div>
         `;
         html += renderScopedFlashcardDeck(cards, `${tfLabel} · ${getPartLabelShort(partKey)}`, "step3");
-      } else if (state.drillSub === "tips") {
+      } else if (activeSub === "tips") {
         html += renderDrillTips(partKey);
       } else {
         html += renderMixQuiz(partKey);
       }
       return html;
+    }
+
+    function renderPart5MnemonicCheatSheet() {
+      const list = getTestsForPart("part5");
+      return `
+        <div class="card flex-between" style="background:#fdf2f8; border-color:#fbcfe8;">
+          <div>
+            <strong style="color:#9d174d;">🪄 Bảng Tổng Hợp ${list.length} Câu Thần Chú Headings (A → G)</strong>
+            <div class="muted">Đọc nhanh trước giờ vào phòng thi — bấm nút bên phải để ẩn chi tiết 7 đoạn và tự nhẩm kiểm tra trí nhớ!</div>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="ui.mnHideMap=!ui.mnHideMap; render();">
+            ${ui.mnHideMap ? "👁 Hiện chi tiết 7 đoạn" : "🔒 Ẩn 7 đoạn để tự nhẩm"}
+          </button>
+        </div>
+        ${list.map(t => renderMnemonicCard(t.part5, `${t.label} · ${t.shortTitle}`, ui.mnHideMap)).join("")}
+      `;
     }
 
     function renderDrillTips(partKey) {
