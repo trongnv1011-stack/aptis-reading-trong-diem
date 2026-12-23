@@ -1,7 +1,7 @@
 {
-  "name": "APTIS Reading · Trọng Điểm 3 Bước",
+  "name": "APTIS Reading · Trọng Điểm (Test 1–7 & Cập Nhật)",
   "short_name": "APTIS Reading",
-  "description": "Web App ôn thi APTIS Reading trọng điểm theo lộ trình 3 bước (Thi thật → Soát & Kiểm tra → Cụm từ, Paraphrase & Flashcard cấu trúc lạ theo từng Test từng Part).",
+  "description": "Web App ôn thi APTIS Reading trọng điểm (Test 1–7 + Đề cập nhật mới nhất) theo lộ trình 3 bước, tráo đề thi thật, dịch song ngữ và Flashcard cụm câu & cấu trúc lạ cho từng Test từng Part.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#f8fafc",

@@ -354,6 +354,15 @@
     .toast.show { opacity: 1; }
     .muted { color: var(--text-soft); font-size: 13px; }
     .flex-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .update-tag {
+      display: inline-block; background: #0d9488; color: #fff;
+      font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 999px; margin-left: 3px;
+    }
+    .email-meta {
+      padding: 8px 12px; border-radius: 10px; background: var(--surface-2);
+      border-left: 3px solid var(--primary); font-size: 14px; font-weight: 600;
+      color: var(--text-muted); white-space: pre-line; margin-bottom: 10px;
+    }
   </style>
 </head>
 <body>
@@ -361,7 +370,7 @@
     <div class="topbar-inner">
       <div class="brand">
         <span class="brand-title">📖 APTIS Reading · Trọng Điểm</span>
-        <span class="brand-sub">3 Bước Thực Chiến · Flashcard Cụm Câu &amp; Cấu Trúc Lạ</span>
+        <span class="brand-sub">Test 1–7 &amp; Đề Cập Nhật · 3 Bước &amp; Flashcard Cụm Câu</span>
       </div>
       <div class="top-actions">
         <button class="icon-btn primary-tint" onclick="switchTab('flashcards')" title="Flashcard Cụm câu & Cấu trúc">
@@ -410,7 +419,7 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="data.js?v=20261223a"></script>
+  <script src="data.js?v=20261223b"></script>
   <script>
     const STORAGE_KEY = "aptis_reading_trong_diem_3step_v1";
     const DATA = window.APTIS_READING_TD_DATA;
@@ -421,11 +430,13 @@
       return {
         activeTab: "part1",     // part1..part5 | flashcards | vocab
         activeTestId: TESTS[0].id,
+        activeTestByPart: { part1: TESTS[0].id, part2: TESTS[0].id, part3: TESTS[0].id, part4: TESTS[0].id, part5: TESTS[0].id },
         mode: "practice",       // practice | drill
         activeStep: 1,          // 1: Thi thật | 2: Soát lại & Kiểm tra | 3: Cụm từ, Paraphrase & Flashcard
         b3Sub: "study",         // study | flashcard
         drillSub: "flashcard",  // flashcard | tips | mix
         drillFilter: "all",
+        drillTestFilter: "all",
         vocabSub: "bank",       // bank | list | flashcard | quiz
         vocabFilter: "all",
         vocabSearch: "",
@@ -488,7 +499,10 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return defaultState();
         const parsed = JSON.parse(raw);
-        const merged = Object.assign(defaultState(), parsed);
+        const def = defaultState();
+        const merged = Object.assign(def, parsed, {
+          activeTestByPart: Object.assign(def.activeTestByPart, parsed.activeTestByPart || {})
+        });
         if (!TESTS.some(t => t.id === merged.activeTestId)) merged.activeTestId = TESTS[0].id;
         return merged;
       } catch (e) { return defaultState(); }
@@ -554,7 +568,20 @@
     // DATA HELPERS
     // =========================================================================
     function getTest(testId) { return TESTS.find(t => t.id === testId) || TESTS[0]; }
-    function getActiveTest() { return getTest(state.activeTestId); }
+    function getTestsForPart(partKey) { return TESTS.filter(t => !!t[partKey]); }
+    function getActiveTest(partKey) {
+      const pk = partKey || (PART_KEYS.includes(state.activeTab) ? state.activeTab : "part1");
+      const avail = getTestsForPart(pk);
+      const wantedId = (state.activeTestByPart && state.activeTestByPart[pk]) || state.activeTestId;
+      return avail.find(t => t.id === wantedId) || avail[0] || TESTS[0];
+    }
+
+    function getPersonCanonicalName(partObj, personId) {
+      if (!personId) return "Bỏ trống";
+      const found = (partObj.people || []).find(p => p.id === personId);
+      if (found) return found.name;
+      return partObj.namedPeople ? personId : ("Person " + personId);
+    }
 
     function progKey(testId, partKey) { return `${testId}_${partKey}`; }
     function getProg(testId, partKey) {
@@ -571,6 +598,7 @@
 
     function getItemIds(test, partKey) {
       const p = test[partKey];
+      if (!p) return [];
       if (partKey === "part1") return p.items.map(i => i.id);
       if (partKey === "part2" || partKey === "part3") return [p.id];
       if (partKey === "part4") return p.questions.map(q => q.id);
@@ -579,8 +607,9 @@
     }
 
     function getPartStats(partKey) {
+      const list = getTestsForPart(partKey);
       let submitted = 0, totalItems = 0, mastered = 0, totalFc = 0, masteredFc = 0;
-      TESTS.forEach(t => {
+      list.forEach(t => {
         if (getProg(t.id, partKey).done) submitted++;
         const ids = getItemIds(t, partKey);
         totalItems += ids.length;
@@ -589,7 +618,7 @@
         totalFc += fcs.length;
         fcs.forEach(c => { if (state.masteredCards[c.id]) masteredFc++; });
       });
-      return { submitted, totalTests: TESTS.length, totalItems, mastered, totalFc, masteredFc };
+      return { submitted, totalTests: list.length, totalItems, mastered, totalFc, masteredFc };
     }
 
     function getAllFlashcards(testFilter, partFilter) {
@@ -599,6 +628,7 @@
         PART_KEYS.forEach(pk => {
           if (partFilter && partFilter !== "all" && pk !== partFilter) return;
           const p = t[pk];
+          if (!p) return;
           (p.flashcards || []).forEach(c => {
             out.push(Object.assign({}, c, {
               testId: t.id,
@@ -625,6 +655,7 @@
         PART_KEYS.forEach(pk => {
           if (partFilter && partFilter !== "all" && pk !== partFilter) return;
           const p = t[pk];
+          if (!p) return;
           const src = `${t.label} · ${pk.replace("part", "Part ")}`;
           if (pk === "part1") {
             p.items.forEach(it => {
@@ -675,7 +706,7 @@
 
     function savePartPhrasesToVocab(testId, partKey) {
       const t = getTest(testId);
-      const bank = getVocabBank(partKey).filter(v => v.source.startsWith(t.label));
+      const bank = getVocabBank(partKey).filter(v => v.source.startsWith(t.label + " "));
       let added = 0;
       bank.forEach(v => {
         if (!isVocabSaved(v.word)) {
@@ -708,6 +739,7 @@
     // =========================================================================
     function buildShuffleMap(test, partKey) {
       const p = test[partKey];
+      if (!p) return {};
       if (partKey === "part1") {
         const optsByItem = {};
         p.items.forEach(it => { optsByItem[it.id] = shuffle(it.options); });
@@ -719,7 +751,7 @@
         return { scrambled: s };
       }
       if (partKey === "part4") {
-        const peopleOrder = shuffle(p.people.map(x => x.id)); // e.g. ["C","A","D","B"]
+        const peopleOrder = shuffle(p.people.map(x => x.id));
         const qOrder = shuffle(p.questions.map(q => q.id));
         return { peopleOrder, qOrder };
       }
@@ -748,8 +780,8 @@
     }
 
     function toggleExamShuffle(forceReshuffle) {
-      const test = getActiveTest();
       const partKey = state.activeTab;
+      const test = getActiveTest(partKey);
       const prog = getProg(test.id, partKey);
       if (prog.done) { showToast("Hãy bấm 'Làm lại' trước khi bật/đổi tráo đề nhé!"); return; }
       const k = progKey(test.id, partKey);
@@ -791,11 +823,13 @@
 
     function switchTab(tab) {
       state.activeTab = tab;
+      state.drillTestFilter = "all";
       ui.p2SwapIdx = {}; ui.p4ActiveSlot = 0; ui.mixItems = null;
       ui.fcIndex = 0; ui.fcFlipped = false; ui.fcOrderSeed = null;
       ui.b2OnlyWrong = false;
       if (PART_KEYS.includes(tab)) {
-        const prog = getProg(state.activeTestId, tab);
+        const t = getActiveTest(tab);
+        const prog = getProg(t.id, tab);
         if (!prog.done) state.activeStep = 1;
       }
       saveState(); render();
@@ -807,13 +841,22 @@
       saveState(); render();
     }
     function selectTest(testId) {
+      const pk = state.activeTab;
       state.activeTestId = testId;
-      ui.p2SwapIdx = {}; ui.p4ActiveSlot = 0;
-      ui.fcIndex = 0; ui.fcFlipped = false; ui.fcOrderSeed = null;
-      if (PART_KEYS.includes(state.activeTab)) {
-        const prog = getProg(testId, state.activeTab);
+      if (PART_KEYS.includes(pk)) {
+        if (!state.activeTestByPart) state.activeTestByPart = {};
+        state.activeTestByPart[pk] = testId;
+        const t = getTest(testId);
+        // Sync across parts for full tests (Test 1..7)
+        if (PART_KEYS.every(k => !!t[k])) {
+          PART_KEYS.forEach(k => { state.activeTestByPart[k] = testId; });
+        }
+        const prog = getProg(testId, pk);
         if (!prog.done) state.activeStep = 1;
       }
+      ui.p2SwapIdx = {}; ui.p4ActiveSlot = 0;
+      ui.fcIndex = 0; ui.fcFlipped = false; ui.fcOrderSeed = null;
+      ui.b2OnlyWrong = false;
       saveState(); render();
     }
     function selectStep(step) {
@@ -823,8 +866,8 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
     function resetCurrentTestPart() {
-      const test = getActiveTest();
       const partKey = state.activeTab;
+      const test = getActiveTest(partKey);
       if (!confirm(`Làm lại ${test.label} (${getPartLabelShort(partKey)})?\nChỉ xóa bài làm B1 của Part này, giữ nguyên các Part khác, Flashcard đã thuộc và Sổ Từ Vựng.`)) return;
       const k = progKey(test.id, partKey);
       const keepShuffle = !!getProg(test.id, partKey).shuffleMode;
@@ -850,14 +893,14 @@
     }
 
     function setP1Ans(itemId, opt) {
-      const test = getActiveTest(), prog = getProg(test.id, "part1");
+      const test = getActiveTest("part1"), prog = getProg(test.id, "part1");
       if (prog.done) return;
       prog.ans[itemId] = opt;
       saveState(); render();
     }
 
     function moveOrder(partKey, fromIdx, delta) {
-      const test = getActiveTest(), prog = getProg(test.id, partKey);
+      const test = getActiveTest(partKey), prog = getProg(test.id, partKey);
       if (prog.done) return;
       const arr = ensureOrderAns(test, partKey);
       const toIdx = fromIdx + delta;
@@ -868,7 +911,7 @@
     }
 
     function tapSwapOrder(partKey, idx) {
-      const test = getActiveTest(), prog = getProg(test.id, partKey);
+      const test = getActiveTest(partKey), prog = getProg(test.id, partKey);
       if (prog.done) return;
       if (ui.p2SwapIdx[partKey] === undefined) { ui.p2SwapIdx[partKey] = idx; render(); return; }
       const prev = ui.p2SwapIdx[partKey];
@@ -880,14 +923,14 @@
     }
 
     function setP4Ans(qId, canonicalPersonId) {
-      const test = getActiveTest(), prog = getProg(test.id, "part4");
+      const test = getActiveTest("part4"), prog = getProg(test.id, "part4");
       if (prog.done) return;
       prog.ans[qId] = canonicalPersonId;
       saveState(); render();
     }
 
     function setP5Ans(paraId, heading) {
-      const test = getActiveTest(), prog = getProg(test.id, "part5");
+      const test = getActiveTest("part5"), prog = getProg(test.id, "part5");
       if (prog.done) return;
       prog.ans[paraId] = heading;
       saveState(); render();
@@ -895,6 +938,7 @@
 
     function evaluatePart(test, partKey, ansObj) {
       const p = test[partKey];
+      if (!p) return { correct: 0, total: 0, aptis: 0, maxAptis: 0, details: {} };
       if (partKey === "part1") {
         let correct = 0, details = {};
         p.items.forEach(it => { const ok = ansObj[it.id] === it.answer; details[it.id] = ok; if (ok) correct++; });
@@ -920,14 +964,15 @@
     }
 
     function submitStep1() {
-      const test = getActiveTest(), partKey = state.activeTab;
+      const partKey = state.activeTab;
+      const test = getActiveTest(partKey);
       const prog = getProg(test.id, partKey);
       if (partKey === "part2" || partKey === "part3") ensureOrderAns(test, partKey);
       const res = evaluatePart(test, partKey, prog.ans);
       prog.done = true;
       prog.score = { correct: res.correct, total: res.total, aptis: res.aptis, maxAptis: res.maxAptis };
       if (ui.timerRunning) toggleTimer();
-      state.activeStep = 2; // Jump straight into B2 · Soát lại & Kiểm tra!
+      state.activeStep = 2;
       saveState();
       showToast(`Đã chấm xong: ${res.correct}/${res.total} câu đúng (${res.aptis}/${res.maxAptis}đ)`);
       render();
@@ -947,11 +992,11 @@
     function renderNav() {
       const totalFc = getAllFlashcards("all", "all").length;
       const tabs = [
-        { id: "part1", label: "Part 1 · Điền từ" },
-        { id: "part2", label: "Part 2 · Sắp xếp 1" },
-        { id: "part3", label: "Part 3 · Sắp xếp 2" },
-        { id: "part4", label: "Part 4 · Quan điểm" },
-        { id: "part5", label: "Part 5 · Headings" },
+        { id: "part1", label: `Part 1 · Điền từ (${getTestsForPart("part1").length})` },
+        { id: "part2", label: `Part 2 · Sắp xếp 1 (${getTestsForPart("part2").length})` },
+        { id: "part3", label: `Part 3 · Sắp xếp 2 (${getTestsForPart("part3").length})` },
+        { id: "part4", label: `Part 4 · Quan điểm (${getTestsForPart("part4").length})` },
+        { id: "part5", label: `Part 5 · Headings (${getTestsForPart("part5").length})` },
         { id: "flashcards", label: `🃏 Flashcard (${totalFc})` },
         { id: "vocab", label: `📚 Sổ Từ Vựng (${state.savedVocab.length})` }
       ];
@@ -973,7 +1018,7 @@
     // PART VIEW (3-STEP PRACTICE + MASTERY DRILL)
     // =========================================================================
     function renderPartView(partKey) {
-      const test = getActiveTest();
+      const test = getActiveTest(partKey);
       const partObj = test[partKey];
       const stats = getPartStats(partKey);
       const pct = stats.totalFc ? Math.round((stats.masteredFc / stats.totalFc) * 100) : 0;
@@ -986,12 +1031,12 @@
           </div>
           <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
           <div class="muted" style="margin-top:7px; font-size:12.5px;">
-            Chủ đề <strong>${esc(test.label)}</strong>: <strong>${esc(partObj.topic)}</strong>
+            Chủ đề <strong>${esc(test.label)}</strong>: <strong>${esc(partObj.topic)}</strong>${test.isUpdate ? ' <span class="update-tag">Đề cập nhật</span>' : ""}
           </div>
         </div>
 
         <div class="mode-switch">
-          <button class="mode-btn ${state.mode === "practice" ? "active" : ""}" onclick="switchMode('practice')">📝 Luyện Đề (3 Bước)</button>
+          <button class="mode-btn ${state.mode === "practice" ? "active" : ""}" onclick="switchMode('practice')">📝 Luyện ${stats.totalTests} Đề (3 Bước)</button>
           <button class="mode-btn ${state.mode === "drill" ? "active" : ""}" onclick="switchMode('drill')">🔥 Học Thuộc &amp; Thi Trộn</button>
         </div>
       `;
@@ -1001,19 +1046,19 @@
     }
 
     function renderTestBar(test, partKey) {
+      const list = getTestsForPart(partKey);
       return `
         <div class="test-bar">
           <div class="test-pills">
-            ${DATA.roadmap.map(item => {
-              if (item.ready) {
-                const tp = getProg(item.id, partKey);
-                return `
-                  <button class="test-pill ${item.id === test.id ? "active" : ""}" onclick="selectTest('${item.id}')">
-                    ${esc(item.label)} · ${esc(item.shortTitle)}${tp.done ? ' <span class="done-mark">✓</span>' : ""}
-                  </button>
-                `;
-              }
-              return `<span class="test-pill upcoming" title="Sẽ mở sau khi hoàn thiện Test 1">${esc(item.label)} (Sắp có)</span>`;
+            ${list.map(t => {
+              const tp = getProg(t.id, partKey);
+              const subTopic = partKey === "part5" ? t.shortTitle : (t[partKey].topic || t.shortTitle);
+              const shortSub = subTopic.length > 20 ? subTopic.slice(0, 19) + "…" : subTopic;
+              return `
+                <button class="test-pill ${t.id === test.id ? "active" : ""}" onclick="selectTest('${t.id}')">
+                  ${esc(t.label)} · ${esc(shortSub)}${t.isUpdate ? '<span class="update-tag">Mới</span>' : ""}${tp.done ? ' <span class="done-mark">✓</span>' : ""}
+                </button>
+              `;
             }).join("")}
           </div>
           <button class="reset-btn" onclick="resetCurrentTestPart()">↺ Làm lại ${esc(test.label)}</button>
@@ -1086,32 +1131,36 @@
       }
 
       if (partKey === "part1") {
-        html += `<div class="card">` + partObj.items.map(it => {
-          const val = prog.ans[it.id] || "";
-          const opts = view.optsByItem[it.id] || it.options;
-          let cls = "", note = "";
-          if (prog.done && evalRes) {
-            cls = evalRes.details[it.id] ? "status-ok" : "status-bad";
-            note = evalRes.details[it.id] ? "✅ Đúng" : `❌ Đáp án: ${it.answer}`;
-          }
-          return `
-            <div class="p1-item ${cls}">
-              <div class="flex-between" style="margin-bottom:6px;">
-                <span style="font-size:12px; font-weight:800; color:var(--text-soft);">Câu ${it.num}</span>
-                ${note ? `<span style="font-size:12px; font-weight:800;">${esc(note)}</span>` : ""}
+        html += `<div class="card">` +
+          (partObj.greeting ? `<div class="email-meta">${esc(partObj.greeting)}</div>` : "") +
+          partObj.items.map(it => {
+            const val = prog.ans[it.id] || "";
+            const opts = view.optsByItem[it.id] || it.options;
+            let cls = "", note = "";
+            if (prog.done && evalRes) {
+              cls = evalRes.details[it.id] ? "status-ok" : "status-bad";
+              note = evalRes.details[it.id] ? "✅ Đúng" : `❌ Đáp án: ${it.answer}`;
+            }
+            return `
+              <div class="p1-item ${cls}">
+                <div class="flex-between" style="margin-bottom:6px;">
+                  <span style="font-size:12px; font-weight:800; color:var(--text-soft);">Câu ${it.num}</span>
+                  ${note ? `<span style="font-size:12px; font-weight:800;">${esc(note)}</span>` : ""}
+                </div>
+                <div class="p1-sentence">${esc(it.before)}<span class="blank-slot">${val ? esc(val) : "_____"}</span>${esc(it.after)}</div>
+                <div class="opt-row">
+                  ${opts.map(opt => {
+                    let oc = val === opt ? "selected" : "";
+                    if (prog.done && opt === it.answer) oc = "correct-ans";
+                    else if (prog.done && val === opt && opt !== it.answer) oc = "wrong-ans";
+                    return `<button class="opt-pill ${oc}" ${prog.done ? "disabled" : ""} onclick="setP1Ans('${it.id}','${jsStr(opt)}')">${esc(opt)}</button>`;
+                  }).join("")}
+                </div>
               </div>
-              <div class="p1-sentence">${esc(it.before)}<span class="blank-slot">${val ? esc(val) : "_____"}</span>${esc(it.after)}</div>
-              <div class="opt-row">
-                ${opts.map(opt => {
-                  let oc = val === opt ? "selected" : "";
-                  if (prog.done && opt === it.answer) oc = "correct-ans";
-                  else if (prog.done && val === opt && opt !== it.answer) oc = "wrong-ans";
-                  return `<button class="opt-pill ${oc}" ${prog.done ? "disabled" : ""} onclick="setP1Ans('${it.id}','${jsStr(opt)}')">${esc(opt)}</button>`;
-                }).join("")}
-              </div>
-            </div>
-          `;
-        }).join("") + `</div>`;
+            `;
+          }).join("") +
+          (partObj.closing ? `<div class="email-meta" style="margin-bottom:0; margin-top:10px;">${esc(partObj.closing)}</div>` : "") +
+          `</div>`;
       } else if (partKey === "part2" || partKey === "part3") {
         const arr = ensureOrderAns(test, partKey);
         const swapIdx = ui.p2SwapIdx[partKey];
@@ -1121,7 +1170,9 @@
               <strong style="color:var(--primary);">${esc(partObj.topic)}</strong>
               <span class="muted">Chạm 2 câu để đổi chỗ hoặc dùng ↑ ↓</span>
             </div>
-            <div class="intro-box"><strong>Câu 0 (Cố định):</strong> ${esc(partObj.intro)}</div>
+            ${partObj.intro
+              ? `<div class="intro-box"><strong>Câu 0 (Cố định):</strong> ${esc(partObj.intro)}</div>`
+              : `<div class="muted" style="margin-bottom:10px; font-style:italic;">📌 Đề này không có Câu 0 — hãy sắp xếp trọn bộ 5 câu theo thứ tự 1 → 5.</div>`}
             ${arr.map((sent, idx) => {
               let cls = "";
               if (prog.done && evalRes) cls = evalRes.details[partObj.id][idx] ? "status-ok" : "status-bad";
@@ -1144,7 +1195,9 @@
         const labels = ["A", "B", "C", "D"];
         const orderedPeople = view.peopleOrder.map((cid, idx) => {
           const orig = partObj.people.find(x => x.id === cid);
-          return { slot: idx, displayLabel: `Person ${labels[idx]}`, canonicalId: orig.id, text: orig.text };
+          const dispName = partObj.namedPeople ? orig.name : `Person ${labels[idx]}`;
+          const shortBtn = partObj.namedPeople ? orig.name : labels[idx];
+          return { slot: idx, displayLabel: dispName, shortBtn, canonicalId: orig.id, text: orig.text };
         });
         const counts = {};
         orderedPeople.forEach(p => { counts[p.canonicalId] = 0; });
@@ -1166,14 +1219,14 @@
               <div class="people-tabs">
                 ${orderedPeople.map(p => `
                   <button class="person-tab ${ui.p4ActiveSlot === p.slot ? "active" : ""}" onclick="ui.p4ActiveSlot=${p.slot}; render();">
-                    ${p.displayLabel.replace("Person ", "")}${counts[p.canonicalId] ? ` (${counts[p.canonicalId]})` : ""}
+                    ${esc(p.shortBtn)}${counts[p.canonicalId] ? ` (${counts[p.canonicalId]})` : ""}
                   </button>
                 `).join("")}
               </div>
-              <div class="person-box"><strong style="color:var(--primary);">${activeP.displayLabel}:</strong> ${esc(activeP.text)}</div>
+              <div class="person-box"><strong style="color:var(--primary);">${esc(activeP.displayLabel)}:</strong> ${esc(activeP.text)}</div>
             ` : `
               <div class="person-box" style="max-height:280px;">
-                ${orderedPeople.map(p => `<p style="margin:0 0 10px;"><strong>${p.displayLabel}:</strong> ${esc(p.text)}</p>`).join("")}
+                ${orderedPeople.map(p => `<p style="margin:0 0 10px;"><strong>${esc(p.displayLabel)}:</strong> ${esc(p.text)}</p>`).join("")}
               </div>
             `}
           </div>
@@ -1198,7 +1251,7 @@
                       let bc = val === p.canonicalId ? "selected" : "";
                       if (prog.done && p.canonicalId === q.answer) bc = "correct-ans";
                       else if (prog.done && val === p.canonicalId && p.canonicalId !== q.answer) bc = "wrong-ans";
-                      return `<button class="abcd-btn ${bc}" ${prog.done ? "disabled" : ""} onclick="setP4Ans('${q.id}','${p.canonicalId}')">${p.displayLabel.replace("Person ", "")}</button>`;
+                      return `<button class="abcd-btn ${bc}" ${prog.done ? "disabled" : ""} onclick="setP4Ans('${q.id}','${jsStr(p.canonicalId)}')">${esc(p.shortBtn)}</button>`;
                     }).join("")}
                   </div>
                 </div>
@@ -1210,6 +1263,9 @@
         const usedMap = {};
         partObj.paragraphs.forEach(pa => { if (prog.ans[pa.id]) usedMap[prog.ans[pa.id]] = pa.letter; });
         const headingList = view.headings || partObj.headings;
+        if (partObj.intro) {
+          html += `<div class="intro-box"><strong>Đoạn mở đầu (Giới thiệu chung):</strong> ${esc(partObj.intro)}</div>`;
+        }
         html += partObj.paragraphs.map(para => {
           const val = prog.ans[para.id] || "";
           let cls = "", note = "";
@@ -1252,7 +1308,7 @@
     function isViVisible(id) { return ui.viOpen[id] !== undefined ? ui.viOpen[id] : ui.viAllOpen; }
 
     function renderShuffleAlert(partKey, note) {
-      const open = ui.shuffleOpen[partKey] !== false; // open by default so learner sees exam traps immediately!
+      const open = ui.shuffleOpen[partKey] !== false;
       return `
         <div class="shuffle-alert">
           <div class="shuffle-alert-title" onclick="ui.shuffleOpen['${partKey}'] = ${open ? "false" : "true"}; render();">
@@ -1311,6 +1367,7 @@
       `;
 
       if (partKey === "part1") {
+        if (partObj.greeting) html += `<div class="email-meta">${esc(partObj.greeting)}</div>`;
         const list = partObj.items.filter(it => !ui.b2OnlyWrong || (evalRes && !evalRes.details[it.id]));
         if (!list.length) {
           html += `<div class="card" style="text-align:center;">🎉 Không có câu nào sai ở Part 1!</div>`;
@@ -1345,6 +1402,7 @@
             `;
           }).join("");
         }
+        if (partObj.closing) html += `<div class="email-meta">${esc(partObj.closing)}</div>`;
       } else if (partKey === "part2" || partKey === "part3") {
         const m = !!state.masteredItems[partObj.id], showVi = isViVisible(partObj.id);
         const userArr = prog.done && Array.isArray(prog.ans[partObj.id]) ? prog.ans[partObj.id] : null;
@@ -1354,11 +1412,13 @@
               <strong style="color:var(--primary); font-size:15.5px;">${esc(partObj.topic)} · Thứ tự chuẩn (1 → 5)</strong>
               <button class="master-btn ${m ? "mastered" : ""}" onclick="toggleMasterItem('${partObj.id}')">${m ? "★ Đã thuộc" : "☆ Đánh dấu thuộc"}</button>
             </div>
-            <div class="intro-box">
-              <strong>Câu 0 (Cố định):</strong> ${esc(partObj.intro)}
-              <button class="icon-btn" style="padding:2px 7px; margin-left:4px;" onclick="speakEN('${jsStr(partObj.intro)}')">🔊</button>
-              ${showVi ? `<div style="margin-top:4px; color:var(--text-muted); font-size:13.5px;">🇻🇳 ${esc(partObj.introVi)}</div>` : ""}
-            </div>
+            ${partObj.intro ? `
+              <div class="intro-box">
+                <strong>Câu 0 (Cố định):</strong> ${esc(partObj.intro)}
+                <button class="icon-btn" style="padding:2px 7px; margin-left:4px;" onclick="speakEN('${jsStr(partObj.intro)}')">🔊</button>
+                ${showVi && partObj.introVi ? `<div style="margin-top:4px; color:var(--text-muted); font-size:13.5px;">🇻🇳 ${esc(partObj.introVi)}</div>` : ""}
+              </div>
+            ` : `<div class="muted" style="margin-bottom:10px; font-style:italic;">(Đề này không có Câu 0 — 5 câu dưới đây tạo thành đoạn hoàn chỉnh từ 1 → 5)</div>`}
             ${partObj.correctOrder.map((s, i) => {
               const slotOk = userArr ? userArr[i] === s : null;
               return `
@@ -1404,6 +1464,8 @@
             const val = prog.ans[q.id];
             const ok = evalRes ? evalRes.details[q.id] : null;
             const m = !!state.masteredItems[q.id], showVi = isViVisible(q.id);
+            const rightName = getPersonCanonicalName(partObj, q.answer);
+            const pickedName = getPersonCanonicalName(partObj, val);
             return `
               <div class="card">
                 <div class="flex-between" style="margin-bottom:6px;">
@@ -1411,9 +1473,9 @@
                   <button class="master-btn ${m ? "mastered" : ""}" onclick="toggleMasterItem('${q.id}')">${m ? "★ Đã thuộc" : "☆ Đánh dấu thuộc"}</button>
                 </div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:7px;">
-                  ${ok === true ? `<span class="ans-badge ok">✅ Bạn chọn đúng: Person ${q.answer}</span>`
-                    : ok === false ? `<span class="ans-badge bad">❌ Bạn chọn: ${val ? "Person " + val : "Bỏ trống"}</span><span class="ans-badge ok">Đáp án chuẩn: Person ${q.answer}</span>`
-                    : `<span class="ans-badge ok">Đáp án chuẩn: Person ${q.answer}</span>`}
+                  ${ok === true ? `<span class="ans-badge ok">✅ Bạn chọn đúng: ${esc(rightName)}</span>`
+                    : ok === false ? `<span class="ans-badge bad">❌ Bạn chọn: ${esc(pickedName)}</span><span class="ans-badge ok">Đáp án chuẩn: ${esc(rightName)}</span>`
+                    : `<span class="ans-badge ok">Đáp án chuẩn: ${esc(rightName)}</span>`}
                 </div>
                 <div style="font-size:13.5px; background:#fefce8; border:1px solid #fde047; border-radius:9px; padding:8px 10px;">
                   🎯 <strong>Dẫn chứng gốc:</strong> "${esc(q.evidence)}"
@@ -1429,6 +1491,24 @@
           }).join("");
         }
       } else if (partKey === "part5") {
+        if (partObj.intro) {
+          const introId = `${test.id}_p5_intro`, showIntroVi = isViVisible(introId);
+          html += `
+            <div class="intro-box">
+              <div class="flex-between" style="margin-bottom:4px;">
+                <strong>Đoạn mở đầu (Giới thiệu chung):</strong>
+                <button class="icon-btn" style="padding:2px 7px;" onclick="speakEN('${jsStr(partObj.intro)}')">🔊</button>
+              </div>
+              <div>${esc(partObj.intro)}</div>
+              ${partObj.introVi ? `
+                <div style="margin-top:6px;">
+                  <button class="btn btn-outline btn-sm" onclick="toggleVi('${introId}')">${showIntroVi ? "🙈 Ẩn dịch mở đầu" : "👁 Hiện dịch mở đầu"}</button>
+                  ${showIntroVi ? `<div class="study-vi">🇻🇳 ${esc(partObj.introVi)}</div>` : ""}
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }
         const pList = partObj.paragraphs.filter(pa => !ui.b2OnlyWrong || (evalRes && !evalRes.details[pa.id]));
         if (!pList.length) {
           html += `<div class="card" style="text-align:center;">🎉 Không có đoạn nào sai ở Part 5!</div>`;
@@ -1495,7 +1575,6 @@
         return html;
       }
 
-      // Study view: Phrases + Unusual Structures + Paraphrases + Memory Tips
       html += `
         <div class="card flex-between" style="background:var(--primary-soft); border-color:var(--primary-border);">
           <div>
@@ -1587,7 +1666,7 @@
       } else if (partKey === "part4") {
         html += partObj.questions.map(q =>
           renderDeepBlock(
-            `Câu ${q.num} (Person ${q.answer}) · ${esc(q.question)}`,
+            `Câu ${q.num} (${esc(getPersonCanonicalName(partObj, q.answer))}) · ${esc(q.question)}`,
             q.paraphrases, q.phrases, q.structures, q.tip, q.id
           )
         ).join("");
@@ -1787,8 +1866,11 @@
       render();
     }
     function shuffleLocalFc() {
-      const fcs = getActiveTest()[state.activeTab].flashcards || [];
-      ui.fcOrderSeed = shuffle(fcs.map(c => c.id));
+      const pk = state.activeTab;
+      const cards = state.mode === "drill"
+        ? getAllFlashcards(state.drillTestFilter || "all", pk)
+        : (getActiveTest(pk)[pk].flashcards || []);
+      ui.fcOrderSeed = shuffle(cards.map(c => c.id));
       ui.fcIndex = 0; ui.fcFlipped = false;
       showToast("🔀 Đã trộn ngẫu nhiên bộ Flashcard!");
       render();
@@ -1822,13 +1904,14 @@
         </div>
 
         <div class="card" style="padding:12px 14px;">
-          <div style="font-size:12.5px; font-weight:800; color:var(--text-soft); margin-bottom:6px;">1. Chọn Đề (Test):</div>
+          <div style="font-size:12.5px; font-weight:800; color:var(--text-soft); margin-bottom:6px;">1. Chọn Đề (Test 1–7 &amp; Đề Cập Nhật):</div>
           <div class="filter-row" style="margin-bottom:10px;">
-            <button class="filter-pill ${ui.hubTest === "all" ? "active" : ""}" onclick="ui.hubTest='all'; ui.hubIndex=0; ui.hubFlipped=false; ui.hubShuffledIds=null; render();">Tất cả đề</button>
-            ${DATA.roadmap.map(item => item.ready
-              ? `<button class="filter-pill ${ui.hubTest === item.id ? "active" : ""}" onclick="ui.hubTest='${item.id}'; ui.hubIndex=0; ui.hubFlipped=false; ui.hubShuffledIds=null; render();">${esc(item.label)} · ${esc(item.shortTitle)}</button>`
-              : `<span class="filter-pill" style="opacity:0.45; border-style:dashed;">${esc(item.label)}</span>`
-            ).join("")}
+            <button class="filter-pill ${ui.hubTest === "all" ? "active" : ""}" onclick="ui.hubTest='all'; ui.hubIndex=0; ui.hubFlipped=false; ui.hubShuffledIds=null; render();">Tất cả (${TESTS.length} bộ)</button>
+            ${TESTS.map(t => `
+              <button class="filter-pill ${ui.hubTest === t.id ? "active" : ""}" onclick="ui.hubTest='${t.id}'; ui.hubIndex=0; ui.hubFlipped=false; ui.hubShuffledIds=null; render();">
+                ${esc(t.label)} · ${esc(t.shortTitle)}${t.isUpdate ? '<span class="update-tag">Mới</span>' : ""}
+              </button>
+            `).join("")}
           </div>
 
           <div style="font-size:12.5px; font-weight:800; color:var(--text-soft); margin-bottom:6px;">2. Chọn Part:</div>
@@ -1848,16 +1931,25 @@
     // DRILL MODE INSIDE EACH PART (Flashcard / Tips / Anti-Rote Mix Quiz)
     // =========================================================================
     function renderDrillMode(test, partKey) {
+      const availTests = getTestsForPart(partKey);
       let html = `
         <div class="sub-tabs">
           <button class="sub-tab ${state.drillSub === "flashcard" ? "active" : ""}" onclick="state.drillSub='flashcard'; ui.fcIndex=0; ui.fcFlipped=false; saveState(); render();">🃏 Flashcard Cụm &amp; Cấu trúc</button>
           <button class="sub-tab ${state.drillSub === "tips" ? "active" : ""}" onclick="state.drillSub='tips'; saveState(); render();">🧠 Thẻ Mẹo &amp; Bẫy</button>
-          <button class="sub-tab ${state.drillSub === "mix" ? "active" : ""}" onclick="state.drillSub='mix'; startMixQuiz('${partKey}'); saveState(); render();">🎲 Thi Tráo Chống Vẹt</button>
+          <button class="sub-tab ${state.drillSub === "mix" ? "active" : ""}" onclick="state.drillSub='mix'; startMixQuiz('${partKey}'); saveState(); render();">🎲 Thi Tráo ${availTests.length} Đề</button>
         </div>
       `;
       if (state.drillSub === "flashcard") {
-        const cards = getAllFlashcards("all", partKey);
-        html += renderScopedFlashcardDeck(cards, `Toàn bộ Flashcard · ${getPartLabelShort(partKey)}`, "step3");
+        const tf = state.drillTestFilter || "all";
+        const cards = getAllFlashcards(tf, partKey);
+        const tfLabel = tf === "all" ? `Tất cả ${availTests.length} đề` : getTest(tf).label;
+        html += `
+          <div class="filter-row">
+            <button class="filter-pill ${tf === "all" ? "active" : ""}" onclick="state.drillTestFilter='all'; ui.fcIndex=0; ui.fcFlipped=false; ui.fcOrderSeed=null; saveState(); render();">Cả ${availTests.length} đề</button>
+            ${availTests.map(t => `<button class="filter-pill ${tf === t.id ? "active" : ""}" onclick="state.drillTestFilter='${t.id}'; ui.fcIndex=0; ui.fcFlipped=false; ui.fcOrderSeed=null; saveState(); render();">${esc(t.label)}</button>`).join("")}
+          </div>
+        `;
+        html += renderScopedFlashcardDeck(cards, `${tfLabel} · ${getPartLabelShort(partKey)}`, "step3");
       } else if (state.drillSub === "tips") {
         html += renderDrillTips(partKey);
       } else {
@@ -1867,17 +1959,24 @@
     }
 
     function renderDrillTips(partKey) {
+      const availTests = getTestsForPart(partKey);
+      const tf = state.drillTestFilter || "all";
       const cards = [];
-      TESTS.forEach(t => {
+      availTests.forEach(t => {
+        if (tf !== "all" && t.id !== tf) return;
         const p = t[partKey];
+        if (!p) return;
         if (partKey === "part1") {
-          p.items.forEach(it => cards.push({ id: it.id, tag: `${t.label} · Câu ${it.num}`, title: `${it.before}[${it.answer}]${it.after}`, tip: it.tip, phrases: it.phrases }));
+          p.items.forEach(it => cards.push({ id: it.id, tag: `${t.label} · Câu ${it.num}`, title: `${it.before}[${it.answer}]${it.after}`, tip: it.tip }));
         } else if (partKey === "part2" || partKey === "part3") {
-          cards.push({ id: p.id, tag: `${t.label} · ${p.topic}`, title: p.correctOrder.map((s, i) => `${i + 1}. ${s}`).join("\n"), tip: p.tip, phrases: p.phrases });
+          cards.push({ id: p.id, tag: `${t.label} · ${p.topic}`, title: p.correctOrder.map((s, i) => `${i + 1}. ${s}`).join("\n"), tip: p.tip });
         } else if (partKey === "part4") {
-          p.questions.forEach(q => cards.push({ id: q.id, tag: `${t.label} · Câu ${q.num} (Person ${q.answer})`, title: `${q.question} → Person ${q.answer}`, tip: q.tip, phrases: q.phrases }));
+          p.questions.forEach(q => {
+            const pName = getPersonCanonicalName(p, q.answer);
+            cards.push({ id: q.id, tag: `${t.label} · Câu ${q.num} (${pName})`, title: `${q.question} → ${pName}`, tip: q.tip });
+          });
         } else if (partKey === "part5") {
-          p.paragraphs.forEach(pa => cards.push({ id: pa.id, tag: `${t.label} · Đoạn ${pa.letter}`, title: `Paragraph ${pa.letter} → ${pa.answer}`, tip: pa.tip, phrases: pa.phrases }));
+          p.paragraphs.forEach(pa => cards.push({ id: pa.id, tag: `${t.label} · Đoạn ${pa.letter} (${t.shortTitle})`, title: `Paragraph ${pa.letter} → ${pa.answer}`, tip: pa.tip }));
         }
       });
 
@@ -1887,6 +1986,10 @@
           ${[["all","Tất cả (" + cards.length + ")"],["unmastered","Chưa thuộc"],["mastered","Đã thuộc"]].map(([k, lbl]) => `
             <button class="filter-pill ${state.drillFilter === k ? "active" : ""}" onclick="state.drillFilter='${k}'; saveState(); render();">${lbl}</button>
           `).join("")}
+        </div>
+        <div class="filter-row">
+          <button class="filter-pill ${tf === "all" ? "active" : ""}" onclick="state.drillTestFilter='all'; saveState(); render();">Cả ${availTests.length} đề</button>
+          ${availTests.map(t => `<button class="filter-pill ${tf === t.id ? "active" : ""}" onclick="state.drillTestFilter='${t.id}'; saveState(); render();">${esc(t.label)}</button>`).join("")}
         </div>
         ${!filtered.length ? `<div class="card" style="text-align:center;">🎉 Không có thẻ nào trong bộ lọc này!</div>` : filtered.map(c => {
           const m = !!state.masteredItems[c.id];
@@ -1907,15 +2010,20 @@
     function startMixQuiz(partKey) {
       ui.mixPart = partKey; ui.mixAnswers = {}; ui.mixSubmitted = false; ui.mixShowText = {};
       const pool = [];
-      TESTS.forEach(t => {
+      getTestsForPart(partKey).forEach(t => {
         const p = t[partKey];
+        if (!p) return;
         if (partKey === "part1") {
           p.items.forEach(it => pool.push({ type: "p1", testLabel: t.label, item: it, opts: shuffle(it.options) }));
         } else if (partKey === "part2" || partKey === "part3") {
           pool.push({ type: "order", testLabel: t.label, task: p });
         } else if (partKey === "part4") {
           const pOrder = shuffle(p.people.map(x => x.id));
-          p.questions.forEach(q => pool.push({ type: "p4", testLabel: t.label, topic: p.topic, people: pOrder.map((cid, idx) => Object.assign({ disp: ["A","B","C","D"][idx] }, p.people.find(x => x.id === cid))), q }));
+          const mappedPeople = pOrder.map((cid, idx) => {
+            const orig = p.people.find(x => x.id === cid);
+            return Object.assign({ disp: p.namedPeople ? orig.name : `Person ${["A","B","C","D"][idx]}`, shortBtn: p.namedPeople ? orig.name : ["A","B","C","D"][idx] }, orig);
+          });
+          p.questions.forEach(q => pool.push({ type: "p4", testLabel: t.label, topic: p.topic, people: mappedPeople, q }));
         } else if (partKey === "part5") {
           p.paragraphs.forEach(pa => {
             const opts = shuffle([pa.answer, ...shuffle(p.headings.filter(h => h !== pa.answer)).slice(0, 3)]);
@@ -1923,7 +2031,8 @@
           });
         }
       });
-      ui.mixItems = shuffle(pool).slice(0, Math.min(10, pool.length));
+      const take = (partKey === "part2" || partKey === "part3") ? Math.min(2, pool.length) : Math.min(10, pool.length);
+      ui.mixItems = shuffle(pool).slice(0, take);
       if (partKey === "part2" || partKey === "part3") {
         ui.mixItems.forEach((m, idx) => { ui.mixAnswers["m_" + idx] = shuffle(m.task.correctOrder); });
       }
@@ -1944,11 +2053,12 @@
           });
         }
       }
+      const nTests = getTestsForPart(partKey).length;
       let html = `
         <div class="card flex-between" style="background:var(--amber-soft); border-color:var(--amber-border);">
           <div>
-            <strong style="color:#92400e;">🎲 Thi Tráo Ngẫu Nhiên (Chống học vẹt vị trí)</strong>
-            <div class="muted" style="color:#78350f;">Tráo thứ tự câu hỏi, đáp án A/B/C và nhân vật A/B/C/D giống phòng thi thật.</div>
+            <strong style="color:#92400e;">🎲 Thi Tráo Ngẫu Nhiên từ cả ${nTests} Đề</strong>
+            <div class="muted" style="color:#78350f;">Tráo thứ tự câu hỏi, đáp án A/B/C và nhân vật A/B/C/D chống học vẹt vị trí.</div>
           </div>
           <button class="btn btn-outline btn-sm" onclick="startMixQuiz('${partKey}'); render();">🔀 Tráo lượt mới</button>
         </div>
@@ -1980,8 +2090,10 @@
           const arr = ui.mixAnswers[key];
           return `
             <div class="card">
-              <strong style="color:var(--primary);">${esc(m.testLabel)} · ${esc(m.task.topic)}</strong>
-              <div class="intro-box" style="margin-top:8px;"><strong>0.</strong> ${esc(m.task.intro)}</div>
+              <strong style="color:var(--primary);">Bài ${idx + 1} · ${esc(m.testLabel)} · ${esc(m.task.topic)}</strong>
+              ${m.task.intro
+                ? `<div class="intro-box" style="margin-top:8px;"><strong>0.</strong> ${esc(m.task.intro)}</div>`
+                : `<div class="muted" style="margin:6px 0;">(Không có câu 0 — xếp 5 câu 1 → 5)</div>`}
               ${arr.map((s, i) => `
                 <div class="order-item ${ui.mixSubmitted ? (s === m.task.correctOrder[i] ? "status-ok" : "status-bad") : ""}">
                   <div class="order-num">${i + 1}</div>
@@ -1998,17 +2110,17 @@
           return `
             <div class="card ${ui.mixSubmitted ? (ok ? "p1-item status-ok" : "p1-item status-bad") : ""}">
               <div class="flex-between" style="margin-bottom:6px;">
-                <span class="muted">Câu ${idx + 1} · ${esc(m.testLabel)} (Nhân vật đã tráo!)</span>
+                <span class="muted">Câu ${idx + 1} · ${esc(m.testLabel)} (${esc(m.topic.split("—")[0].trim())})</span>
                 <button class="btn btn-outline btn-sm" onclick="ui.mixShowText['${key}']=!ui.mixShowText['${key}']; render();">${openTxt ? "Ẩn 4 người" : "👁 Xem 4 người"}</button>
               </div>
               <div style="font-weight:700; margin-bottom:8px;">${esc(m.q.question)}</div>
-              ${openTxt ? `<div class="person-box" style="margin-bottom:8px;">${m.people.map(p => `<p style="margin:0 0 8px;"><strong>Person ${p.disp}:</strong> ${esc(p.text)}</p>`).join("")}</div>` : ""}
+              ${openTxt ? `<div class="person-box" style="margin-bottom:8px;">${m.people.map(p => `<p style="margin:0 0 8px;"><strong>${esc(p.disp)}:</strong> ${esc(p.text)}</p>`).join("")}</div>` : ""}
               <div class="abcd-row">
                 ${m.people.map(p => {
                   let cls = val === p.id ? "selected" : "";
                   if (ui.mixSubmitted && p.id === m.q.answer) cls = "correct-ans";
                   else if (ui.mixSubmitted && val === p.id && p.id !== m.q.answer) cls = "wrong-ans";
-                  return `<button class="abcd-btn ${cls}" ${ui.mixSubmitted ? "disabled" : ""} onclick="ui.mixAnswers['${key}']='${p.id}'; render();">Person ${p.disp}</button>`;
+                  return `<button class="abcd-btn ${cls}" ${ui.mixSubmitted ? "disabled" : ""} onclick="ui.mixAnswers['${key}']='${jsStr(p.id)}'; render();">${esc(p.shortBtn)}</button>`;
                 }).join("")}
               </div>
               ${ui.mixSubmitted ? `<div class="study-tip">🧠 ${esc(m.q.tip)}</div>` : ""}
