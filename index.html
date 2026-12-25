@@ -94,11 +94,16 @@
 
     /* Part Navigation */
     .part-nav-wrap { background: var(--surface); border-bottom: 1px solid var(--border); }
-    .part-nav {
-      max-width: 840px; margin: 0 auto;
-      padding: 8px 12px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+    .part-nav-shell {
+      max-width: 840px; margin: 0 auto; padding: 6px 10px;
+      display: flex; align-items: center; gap: 4px;
     }
-    .part-nav::-webkit-scrollbar { display: none; }
+    .part-nav {
+      flex: 1; min-width: 0;
+      padding: 2px 2px 4px; display: flex; gap: 6px; overflow-x: auto;
+      scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent;
+      -webkit-overflow-scrolling: touch;
+    }
     .part-tab {
       flex: 0 0 auto; padding: 8px 12px; border-radius: 10px;
       font-size: 13px; font-weight: 700; color: var(--text-muted); background: var(--surface-2);
@@ -143,19 +148,57 @@
     }
     .mode-btn.active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
 
+    /* Horizontal Scroll Strips (Desktop mouse + arrow buttons + touch) */
+    .hscroll-wrap {
+      display: flex; align-items: center; gap: 4px;
+      flex: 1 1 320px; min-width: 0; position: relative;
+    }
+    .hscroll-wrap.expanded { flex: 1 1 100%; }
+    .hscroll-wrap.expanded .hscroll-arrow { display: none !important; }
+    .hscroll-wrap.expanded .test-pills {
+      flex-wrap: wrap; overflow-x: visible; padding-bottom: 0;
+    }
+    .hscroll-strip {
+      scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent;
+      -webkit-overflow-scrolling: touch;
+      cursor: grab; user-select: none;
+    }
+    .hscroll-strip.is-dragging { cursor: grabbing; scroll-behavior: auto !important; }
+    .hscroll-strip::-webkit-scrollbar { height: 5px; }
+    .hscroll-strip::-webkit-scrollbar-track { background: transparent; }
+    .hscroll-strip::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    .hscroll-strip:hover::-webkit-scrollbar-thumb { background: #94a3b8; }
+    .hscroll-arrow {
+      flex: 0 0 28px; width: 28px; height: 28px; border-radius: 999px;
+      background: var(--surface); border: 1.5px solid var(--border);
+      color: var(--text); font-size: 17px; font-weight: 800; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: var(--shadow); transition: all 0.14s; padding-bottom: 2px;
+    }
+    .hscroll-arrow:hover:not(:disabled) { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+    .hscroll-arrow:disabled { opacity: 0.28; cursor: default; box-shadow: none; }
+    .hscroll-arrow.hidden { display: none; }
+
     /* Test Selector Bar */
     .test-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-    .test-pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; flex: 1; scrollbar-width: none; }
-    .test-pills::-webkit-scrollbar { display: none; }
+    .test-pills { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 5px; flex: 1; min-width: 0; }
     .test-pill {
       flex: 0 0 auto; padding: 7px 12px; border-radius: 999px;
       background: var(--surface); border: 1.5px solid var(--border);
       font-size: 13px; font-weight: 700; color: var(--text-muted);
-      display: inline-flex; align-items: center; gap: 5px;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
     }
+    .test-pill:hover { border-color: var(--primary); color: var(--primary); }
     .test-pill.active { background: var(--text); color: #fff; border-color: var(--text); }
+    .test-pill.active:hover { color: #fff; border-color: var(--text); }
     .test-pill.upcoming { opacity: 0.52; border-style: dashed; cursor: default; font-weight: 600; font-size: 12px; }
     .test-pill .done-mark { color: #10b981; font-weight: 900; }
+    .test-bar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .expand-tests-btn {
+      padding: 7px 10px; border-radius: 999px; background: var(--surface); color: var(--primary);
+      border: 1.5px solid var(--primary-border); font-size: 12.5px; font-weight: 700; white-space: nowrap;
+    }
+    .expand-tests-btn:hover { background: var(--primary-soft); }
     .reset-btn {
       padding: 7px 11px; border-radius: 999px; background: var(--rose-soft); color: var(--rose);
       border: 1px solid var(--rose-border); font-size: 12.5px; font-weight: 700; white-space: nowrap;
@@ -371,8 +414,9 @@
     .fc-hint { font-size: 12px; color: var(--text-soft); margin-top: 12px; font-weight: 600; }
 
     /* Sub-tabs & Filter Pills */
-    .sub-tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
-    .sub-tabs::-webkit-scrollbar { display: none; }
+    .sub-tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+    .sub-tabs::-webkit-scrollbar { height: 5px; }
+    .sub-tabs::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
     .sub-tab { flex: 1; min-width: 110px; padding: 9px 10px; border-radius: 10px; background: var(--surface); border: 1.5px solid var(--border); font-size: 13px; font-weight: 700; color: var(--text-muted); text-align: center; white-space: nowrap; }
     .sub-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
@@ -431,7 +475,11 @@
   </header>
 
   <nav class="part-nav-wrap">
-    <div class="part-nav" id="partNav"></div>
+    <div class="part-nav-shell hscroll-wrap">
+      <button class="hscroll-arrow left" type="button" aria-label="Cuộn trái" onclick="scrollStrip(this, -260)">‹</button>
+      <div class="part-nav hscroll-strip" id="partNav" data-strip-id="part-nav"></div>
+      <button class="hscroll-arrow right" type="button" aria-label="Cuộn phải" onclick="scrollStrip(this, 260)">›</button>
+    </div>
   </nav>
 
   <main class="container" id="appRoot"></main>
@@ -538,7 +586,11 @@
       bankFcFlipped: false,
       vFcIndex: 0,
       vFcFlipped: false,
-      vQuiz: null
+      vQuiz: null,
+      // Horizontal scroll & test bar expand state
+      testBarExpanded: false,
+      stripScroll: {},
+      centerStrips: { "part-nav": true, "test-pills": true }
     };
 
     function loadState() {
@@ -879,12 +931,15 @@
         const prog = getProg(t.id, tab);
         if (!prog.done) state.activeStep = 1;
       }
+      ui.centerStrips["part-nav"] = true;
+      ui.centerStrips["test-pills"] = true;
       saveState(); render();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
     function switchMode(mode) {
       state.mode = mode;
       ui.fcIndex = 0; ui.fcFlipped = false; ui.fcOrderSeed = null;
+      ui.centerStrips["test-pills"] = true;
       saveState(); render();
     }
     function selectTest(testId) {
@@ -904,7 +959,13 @@
       ui.p2SwapIdx = {}; ui.p4ActiveSlot = 0;
       ui.fcIndex = 0; ui.fcFlipped = false; ui.fcOrderSeed = null;
       ui.b2OnlyWrong = false;
+      ui.centerStrips["test-pills"] = true;
       saveState(); render();
+    }
+    function toggleTestBarExpand() {
+      ui.testBarExpanded = !ui.testBarExpanded;
+      if (!ui.testBarExpanded) ui.centerStrips["test-pills"] = true;
+      render();
     }
     function selectStep(step) {
       state.activeStep = step;
@@ -1053,12 +1114,14 @@
     }
 
     function render() {
+      captureStripScrolls();
       updateTopBadges();
       renderNav();
       const root = document.getElementById("appRoot");
-      if (state.activeTab === "flashcards") { root.innerHTML = renderGlobalFlashcardsHub(); return; }
-      if (state.activeTab === "vocab") { root.innerHTML = renderVocabHub(); return; }
-      root.innerHTML = renderPartView(state.activeTab);
+      if (state.activeTab === "flashcards") { root.innerHTML = renderGlobalFlashcardsHub(); }
+      else if (state.activeTab === "vocab") { root.innerHTML = renderVocabHub(); }
+      else { root.innerHTML = renderPartView(state.activeTab); }
+      restoreAndBindHScroll();
     }
 
     // =========================================================================
@@ -1096,19 +1159,26 @@
       const list = getTestsForPart(partKey);
       return `
         <div class="test-bar">
-          <div class="test-pills">
-            ${list.map(t => {
-              const tp = getProg(t.id, partKey);
-              const subTopic = partKey === "part5" ? t.shortTitle : (t[partKey].topic || t.shortTitle);
-              const shortSub = subTopic.length > 20 ? subTopic.slice(0, 19) + "…" : subTopic;
-              return `
-                <button class="test-pill ${t.id === test.id ? "active" : ""}" onclick="selectTest('${t.id}')">
-                  ${esc(t.label)} · ${esc(shortSub)}${t.isUpdate ? '<span class="update-tag">Mới</span>' : ""}${tp.done ? ' <span class="done-mark">✓</span>' : ""}
-                </button>
-              `;
-            }).join("")}
+          <div class="hscroll-wrap ${ui.testBarExpanded ? "expanded" : ""}">
+            <button class="hscroll-arrow left" type="button" aria-label="Cuộn trái" onclick="scrollStrip(this, -260)">‹</button>
+            <div class="test-pills hscroll-strip" data-strip-id="test-pills">
+              ${list.map(t => {
+                const tp = getProg(t.id, partKey);
+                const subTopic = partKey === "part5" ? t.shortTitle : (t[partKey].topic || t.shortTitle);
+                const shortSub = subTopic.length > 20 ? subTopic.slice(0, 19) + "…" : subTopic;
+                return `
+                  <button class="test-pill ${t.id === test.id ? "active" : ""}" onclick="selectTest('${t.id}')">
+                    ${esc(t.label)} · ${esc(shortSub)}${t.isUpdate ? '<span class="update-tag">Mới</span>' : ""}${tp.done ? ' <span class="done-mark">✓</span>' : ""}
+                  </button>
+                `;
+              }).join("")}
+            </div>
+            <button class="hscroll-arrow right" type="button" aria-label="Cuộn phải" onclick="scrollStrip(this, 260)">›</button>
           </div>
-          <button class="reset-btn" onclick="resetCurrentTestPart()">↺ Làm lại ${esc(test.label)}</button>
+          <div class="test-bar-actions">
+            <button class="expand-tests-btn" type="button" onclick="toggleTestBarExpand()">${ui.testBarExpanded ? "▴ Thu gọn" : `▾ Xem hết (${list.length})`}</button>
+            <button class="reset-btn" type="button" onclick="resetCurrentTestPart()">↺ Làm lại ${esc(test.label)}</button>
+          </div>
         </div>
       `;
     }
@@ -2538,6 +2608,140 @@
       const keep = state.savedVocab; state = defaultState(); state.savedVocab = keep;
       saveState(); closeBackupModal(); showToast("Đã đặt lại tiến độ học (giữ nguyên Sổ Từ Vựng)!"); render();
     }
+
+    // =========================================================================
+    // HORIZONTAL SCROLL CONTROLS (ARROWS + MOUSE DRAG + WHEEL + AUTO-CENTER)
+    // =========================================================================
+    function captureStripScrolls() {
+      document.querySelectorAll(".hscroll-strip[data-strip-id]").forEach(el => {
+        ui.stripScroll[el.dataset.stripId] = el.scrollLeft;
+      });
+    }
+
+    function updateHScrollArrows(wrap) {
+      if (!wrap) return;
+      const strip = wrap.querySelector(".hscroll-strip");
+      const leftBtn = wrap.querySelector(".hscroll-arrow.left");
+      const rightBtn = wrap.querySelector(".hscroll-arrow.right");
+      if (!strip || !leftBtn || !rightBtn) return;
+      const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
+      const overflows = maxScroll > 2 && !wrap.classList.contains("expanded");
+      leftBtn.classList.toggle("hidden", !overflows);
+      rightBtn.classList.toggle("hidden", !overflows);
+      if (overflows) {
+        leftBtn.disabled = strip.scrollLeft <= 1;
+        rightBtn.disabled = strip.scrollLeft >= maxScroll - 1;
+      }
+    }
+
+    function scrollStrip(btn, delta) {
+      const wrap = btn && btn.closest(".hscroll-wrap");
+      const strip = wrap && wrap.querySelector(".hscroll-strip");
+      if (!strip) return;
+      strip.scrollBy({ left: delta, behavior: "smooth" });
+      setTimeout(() => updateHScrollArrows(wrap), 220);
+    }
+
+    function restoreAndBindHScroll() {
+      document.querySelectorAll(".hscroll-wrap").forEach(wrap => {
+        const strip = wrap.querySelector(".hscroll-strip");
+        if (!strip) return;
+        const sid = strip.dataset.stripId;
+        if (sid && typeof ui.stripScroll[sid] === "number") {
+          strip.scrollLeft = ui.stripScroll[sid];
+        }
+        if (sid && ui.centerStrips && ui.centerStrips[sid] && !wrap.classList.contains("expanded")) {
+          const active = strip.querySelector(".active");
+          if (active) {
+            const aRect = active.getBoundingClientRect();
+            const sRect = strip.getBoundingClientRect();
+            const target = strip.scrollLeft + (aRect.left - sRect.left) - (sRect.width - aRect.width) / 2;
+            strip.scrollLeft = Math.max(0, target);
+            ui.stripScroll[sid] = strip.scrollLeft;
+          }
+          delete ui.centerStrips[sid];
+        }
+        if (!strip.dataset.hscrollBound) {
+          strip.dataset.hscrollBound = "1";
+          strip.addEventListener("scroll", () => {
+            if (sid) ui.stripScroll[sid] = strip.scrollLeft;
+            updateHScrollArrows(wrap);
+          }, { passive: true });
+        }
+        updateHScrollArrows(wrap);
+      });
+    }
+
+    // Global mouse-wheel & click-drag horizontal panning on all .hscroll-strip / .sub-tabs
+    (function setupDesktopHScroll() {
+      let dragStrip = null;
+      let startX = 0;
+      let startScroll = 0;
+      let dragged = false;
+      let suppressNextClick = false;
+
+      document.addEventListener("wheel", e => {
+        const strip = e.target.closest(".hscroll-strip, .sub-tabs");
+        if (!strip) return;
+        const wrap = strip.closest(".hscroll-wrap");
+        if (wrap && wrap.classList.contains("expanded")) return;
+        if (strip.scrollWidth <= strip.clientWidth + 2) return;
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          strip.scrollLeft += e.deltaY;
+          e.preventDefault();
+          if (wrap) updateHScrollArrows(wrap);
+        }
+      }, { passive: false });
+
+      document.addEventListener("mousedown", e => {
+        if (e.button !== 0) return;
+        const strip = e.target.closest(".hscroll-strip, .sub-tabs");
+        if (!strip) return;
+        const wrap = strip.closest(".hscroll-wrap");
+        if (wrap && wrap.classList.contains("expanded")) return;
+        if (strip.scrollWidth <= strip.clientWidth + 2) return;
+        dragStrip = strip;
+        startX = e.clientX;
+        startScroll = strip.scrollLeft;
+        dragged = false;
+      });
+
+      window.addEventListener("mousemove", e => {
+        if (!dragStrip) return;
+        const dx = e.clientX - startX;
+        if (!dragged && Math.abs(dx) > 5) {
+          dragged = true;
+          dragStrip.classList.add("is-dragging");
+        }
+        if (dragged) {
+          dragStrip.scrollLeft = startScroll - dx;
+          e.preventDefault();
+        }
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (!dragStrip) return;
+        dragStrip.classList.remove("is-dragging");
+        if (dragged) {
+          suppressNextClick = true;
+          setTimeout(() => { suppressNextClick = false; }, 0);
+        }
+        dragStrip = null;
+        dragged = false;
+      });
+
+      document.addEventListener("click", e => {
+        if (suppressNextClick) {
+          e.preventDefault();
+          e.stopPropagation();
+          suppressNextClick = false;
+        }
+      }, true);
+
+      window.addEventListener("resize", () => {
+        document.querySelectorAll(".hscroll-wrap").forEach(updateHScrollArrows);
+      });
+    })();
 
     render();
   </script>
